@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CodeXa Agency — Official Contact & Connect Platform
 
-## Getting Started
+Production full-stack Contact & Connect platform for **CodeXa Agency** (Artificial Intelligence, Software Development, Cybersecurity, and Technology Services).
 
-First, run the development server:
+## Architecture Overview
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Frontend**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Framer Motion, Lucide Icons.
+- **Typography & Palette**: Orbitron, Inter, JetBrains Mono on Void `#050505` / Ink `#070707` / Card `#111111` with Crimson `#D90429` and Neon Red `#FF1E3C`.
+- **Database**: Prisma ORM (`prisma/schema.prisma`) with SQLite (`file:./codexa.db`) by default — configurable to PostgreSQL / Supabase via `DATABASE_URL`.
+- **Private Attachment Vault**: Files are validated (extension, MIME type, magic-byte signature, max MB) and stored outside `public/` in `PRIVATE_UPLOAD_DIR` (`./private-uploads`), downloadable only by authenticated staff through `/api/admin/attachments/[id]`.
+- **Email Service**: Nodemailer SMTP integration (`src/lib/email.ts`). When SMTP credentials are not configured in `.env`, deliveries are logged in `EmailLog` as `SKIPPED_UNCONFIGURED` without simulating fake email delivery.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Setup & Local Development
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Configure environment variables (`.env` is pre-created from `.env.example` for local use):
+   - Update `SESSION_SECRET`, `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_PASSWORD`.
+   - Optionally set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` for real email dispatch.
+   - Optionally set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` for Cloudflare Turnstile CAPTCHA (otherwise the built-in HMAC-signed verification challenge is active).
+3. Sync database schema:
+   ```bash
+   npx prisma generate
+   npx prisma db push
+   ```
+4. Start the application:
+   ```bash
+   npm run dev
+   ```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Key Routes
 
-## Learn More
+- `/` — Official single-page Contact & Connect experience
+- `/track` — Customer Enquiry Tracking Portal (Reference ID + Email verification)
+- `/admin` — Role-based Admin Dashboard (Overview, All/New Enquiries, Assignments, Departments, Staff, Email Logs, Attachments, Analytics, CSV Export, Audit Logs, Settings)
+- `/privacy-policy`, `/terms`, `/refund-policy`, `/security-policy`, `/responsible-disclosure`, `/system-status`
 
-To learn more about Next.js, take a look at the following resources:
+## Department Email Routing Rules
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Active Verified Official Addresses**: `ashu@codxa-agency.online`, `contact@codxa-agency.online`, `internship@codxa-agency.online`, `support@codxa-agency.online`, `security@codxa-agency.online`.
+- **Internal Sender**: `notifications@codxa-agency.online` (omitted from public directory).
+- **Proposed Departments**: `hr@`, `partners@`, `billing@`, `careers@`, `projects@`, `store@`, `developers@`, `legal@` `@codxa-agency.online` are marked `isVerified = false` and automatically route to `contact@codxa-agency.online` until configured and verified in Admin -> Departments.

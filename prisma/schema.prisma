@@ -1,0 +1,201 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Department {
+  id            String    @id @default(cuid())
+  slug          String    @unique
+  name          String
+  description   String
+  email         String
+  isVerified    Boolean   @default(false)
+  fallbackEmail String    @default("contact@codxa-agency.online")
+  isRestricted  Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  staff     Staff[]
+  enquiries Enquiry[]
+}
+
+model Staff {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         String    @default("STAFF") // SUPER_ADMIN | ADMIN | STAFF | SECURITY_OFFICER
+  isActive     Boolean   @default(true)
+  departmentId String?
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  department        Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  sessions          AdminSession[]
+  assignments       Assignment[]     @relation("AssignedStaff")
+  createdAssigns    Assignment[]     @relation("AssignedBy")
+  historyEntries    EnquiryHistory[]
+  auditLogs         AuditLog[]
+}
+
+model AdminSession {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  staffId   String
+  ipAddress String?
+  userAgent String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([staffId])
+  @@index([expiresAt])
+}
+
+model Enquiry {
+  id               String    @id @default(cuid())
+  referenceId      String    @unique
+  fullName         String
+  email            String
+  phone            String
+  company          String?
+  country          String
+  category         String
+  subject          String
+  budget           String
+  preferredMethod  String
+  message          String
+  status           String    @default("PENDING") // PENDING | IN_PROGRESS | RESOLVED | CLOSED
+  priority         String    @default("MEDIUM") // LOW | MEDIUM | HIGH | CRITICAL
+  isRestricted     Boolean   @default(false)
+  departmentId     String
+  routedEmail      String
+  consentAccepted  Boolean   @default(true)
+  idempotencyKey   String?   @unique
+  ipHash           String?
+  firstRespondedAt DateTime?
+  resolvedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  department  Department       @relation(fields: [departmentId], references: [id])
+  assignments Assignment[]
+  history     EnquiryHistory[]
+  attachments Attachment[]
+  emailLogs   EmailLog[]
+
+  @@index([referenceId])
+  @@index([email])
+  @@index([status])
+  @@index([priority])
+  @@index([category])
+  @@index([createdAt])
+}
+
+model Assignment {
+  id           String   @id @default(cuid())
+  enquiryId    String
+  staffId      String
+  assignedById String?
+  notes        String?
+  isActive     Boolean  @default(true)
+  assignedAt   DateTime @default(now())
+
+  enquiry    Enquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  staff      Staff   @relation("AssignedStaff", fields: [staffId], references: [id], onDelete: Cascade)
+  assignedBy Staff?  @relation("AssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@index([enquiryId])
+  @@index([staffId])
+}
+
+model EnquiryHistory {
+  id           String   @id @default(cuid())
+  enquiryId    String
+  actorId      String?
+  actorName    String
+  action       String
+  fieldChanged String?
+  oldValue     String?
+  newValue     String?
+  note         String?
+  isInternal   Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  enquiry Enquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  actor   Staff?  @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([enquiryId])
+}
+
+model Attachment {
+  id           String   @id @default(cuid())
+  enquiryId    String
+  originalName String
+  storedName   String   @unique
+  mimeType     String
+  sizeBytes    Int
+  storagePath  String
+  sha256       String
+  createdAt    DateTime @default(now())
+
+  enquiry Enquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+
+  @@index([enquiryId])
+}
+
+model EmailLog {
+  id                String   @id @default(cuid())
+  enquiryId         String?
+  direction         String // OUTBOUND_CONFIRMATION | INTERNAL_NOTIFICATION | ADMIN_REPLY
+  recipientEmail    String
+  senderEmail       String
+  subject           String
+  status            String // SENT | FAILED | SKIPPED_UNCONFIGURED
+  providerMessageId String?
+  errorMessage      String?
+  createdAt         DateTime @default(now())
+
+  enquiry Enquiry? @relation(fields: [enquiryId], references: [id], onDelete: SetNull)
+
+  @@index([enquiryId])
+  @@index([status])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  staffId      String?
+  actorEmail   String?
+  action       String
+  resourceType String
+  resourceId   String?
+  details      String?
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+
+  staff Staff? @relation(fields: [staffId], references: [id], onDelete: SetNull)
+
+  @@index([staffId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+model SystemSetting {
+  key       String   @id
+  value     String
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
+
+model ReferenceCounter {
+  year    Int @id
+  lastSeq Int @default(0)
+}
